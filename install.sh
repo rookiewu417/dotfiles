@@ -33,7 +33,8 @@ merge_settings() { # jq filter merged into settings.json
     echo "ok       $settings"
     return
   fi
-  cp "$settings" "$BACKUP_DIR/settings.json.bak-$TS"
+  # One backup per run: a later merge in the same run must not overwrite the original.
+  [[ -e $BACKUP_DIR/settings.json.bak-$TS ]] || cp "$settings" "$BACKUP_DIR/settings.json.bak-$TS"
   printf '%s\n' "$merged" >"$settings"
   echo "update   $settings (backup: $BACKUP_DIR/settings.json.bak-$TS)"
 }
@@ -62,14 +63,23 @@ register_toast_app() { # WSL: register the "Claude Code" toast sender (AUMID) un
 link claude/statusline.sh "$CLAUDE_DIR/statusline.sh"
 merge_settings '.statusLine = {"type": "command", "command": "~/.claude/statusline.sh", "refreshInterval": 30}'
 
-# Windows toast when Claude finishes or needs input (WSL only; no-op elsewhere).
+# Per-subagent rows in the agent panel: each subagent's own model, effort and context.
+link claude/subagent-statusline.sh "$CLAUDE_DIR/subagent-statusline.sh"
+merge_settings '.subagentStatusLine = {"type": "command", "command": "~/.claude/subagent-statusline.sh"}'
+
+# Windows toast when Claude finishes or needs input. WSL only: elsewhere there is
+# nothing to show it on, so the hooks are not installed.
 # Drops any existing entry for notify.sh first so reruns don't duplicate it.
-link claude/notify.sh "$CLAUDE_DIR/notify.sh"
-register_toast_app
-merge_settings '
-  def notify($matcher):
-    (. // []) | map(select(any(.hooks[]?; .command == "~/.claude/notify.sh") | not))
-    + [{hooks: [{type: "command", command: "~/.claude/notify.sh", async: true}]}
-       + (if $matcher then {matcher: $matcher} else {} end)];
-  .hooks.Stop |= notify(null)
-  | .hooks.Notification |= notify("permission_prompt|agent_needs_input|elicitation_dialog|elicitation_url_dialog")'
+if command -v reg.exe >/dev/null; then
+  link claude/notify.sh "$CLAUDE_DIR/notify.sh"
+  register_toast_app
+  merge_settings '
+    def notify($matcher):
+      (. // []) | map(select(any(.hooks[]?; .command == "~/.claude/notify.sh") | not))
+      + [{hooks: [{type: "command", command: "~/.claude/notify.sh", async: true}]}
+         + (if $matcher then {matcher: $matcher} else {} end)];
+    .hooks.Stop |= notify(null)
+    | .hooks.Notification |= notify("permission_prompt|agent_needs_input|elicitation_dialog|elicitation_url_dialog")'
+else
+  echo "skip     toast notifications (not WSL)"
+fi

@@ -14,9 +14,10 @@ git clone https://github.com/rookiewu417/dotfiles ~/dotfiles
 | 路径 | 安装到 | 说明 |
 |---|---|---|
 | `claude/statusline.sh` | `~/.claude/statusline.sh` | Claude Code 状态栏：模型 · effort · 目录 · 分支，以及上下文 / 5 小时 / 周额度进度条和提示词缓存倒计时。依赖 `jq`。 |
+| `claude/subagent-statusline.sh` | `~/.claude/subagent-statusline.sh` | agent 面板里每个 subagent 一行：名字 · 模型 · effort、上下文进度条、当前进展。依赖 `jq`。 |
 | `claude/notify.sh` | `~/.claude/notify.sh` | Claude 完成或需要你操作时弹 Windows 通知（仅 WSL，其他环境自动跳过）。 |
 
-安装脚本还会把 `statusLine` 和 `hooks`（Stop / Notification）配置合并进 `~/.claude/settings.json`，不影响其他配置项。
+安装脚本还会把 `statusLine`、`subagentStatusLine` 和 `hooks`（Stop / Notification，仅 WSL）配置合并进 `~/.claude/settings.json`，不影响其他配置项。
 
 ## 状态栏
 
@@ -38,6 +39,17 @@ ctx █████░░░░░ 52% 104k/200k │ 5h ████████
 ```bash
 echo '{"model":{"display_name":"Opus"},"context_window":{"used_percentage":25}}' | claude/statusline.sh
 ```
+
+## Subagent 状态栏
+
+主状态栏只能拿到主会话的模型和 effort：Claude Code 传给它的数据里没有「当前正在查看哪个 subagent」，切换视图也不会让它刷新，插件 API 同样拿不到。所以 subagent 自己的模型和 effort 显示在 agent 面板它那一行里：
+
+```
+Explore · Haiku 4.5 · low │ ctx ██░░░░░░░░ 23% 46k │ 查找所有调用 statusline 的地方…
+✓ reviewer · Opus 5.5 · xhigh │ ctx ██████░░░░ 61% 612k │ Review diff
+```
+
+`✓` 已完成，`✗` 失败或被终止；模型还没确定时显示 `…`；effort 是数字时表示思考 token 预算。颜色和主状态栏一致，最后的进展描述按面板宽度截断。
 
 ## 完成提醒
 
