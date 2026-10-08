@@ -63,6 +63,10 @@ register_toast_app() { # WSL: register the "Claude Code" toast sender (AUMID) un
 link claude/statusline.sh "$CLAUDE_DIR/statusline.sh"
 merge_settings '.statusLine = {"type": "command", "command": "~/.claude/statusline.sh", "refreshInterval": 30}'
 
+# Custom subagents (model + effort pinned in the file, so the agent panel can show them).
+mkdir -p "$CLAUDE_DIR/agents"
+link claude/agents/haiku-xhigh.md "$CLAUDE_DIR/agents/haiku-xhigh.md"
+
 # Per-subagent rows in the agent panel: each subagent's own model, effort and context.
 link claude/subagent-statusline.sh "$CLAUDE_DIR/subagent-statusline.sh"
 merge_settings '.subagentStatusLine = {"type": "command", "command": "~/.claude/subagent-statusline.sh"}'
