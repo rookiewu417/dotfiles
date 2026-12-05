@@ -5,9 +5,10 @@
 input=$(cat)
 
 # One jq call; \x1f separator keeps empty fields intact.
-IFS=$'\x1f' read -r model effort fast dir ctx_pct ctx_size ctx_used \
+IFS=$'\x1f' read -r model model_id effort fast dir ctx_pct ctx_size ctx_used \
   h5_pct h5_reset d7_pct d7_reset cache_warm cache_exp cache_hit < <(jq -r '[
     (.model.display_name // .model.id // "?"),
+    (.model.id // ""),
     (.effort.level // ""),
     (.fast_mode // false),
     (.workspace.current_dir // .cwd // ""),
@@ -125,7 +126,7 @@ meter() { # label pct [reset_epoch] [palette]
   fi
   local c; c=$(color_for "$pct" "$palette")
   printf '%s %s %s%s%%%s' "$label" "$(bar "$pct" "$c")" "$c" "$(printf '%.0f' "$pct")" "$RST"
-  [[ -n $reset ]] && printf ' %s↻%s%s' "$DIM" "$(until_reset "$reset")" "$RST"
+  [[ -n $reset ]] && printf ' %s↻ %s%s' "$DIM" "$(until_reset "$reset")" "$RST"
 }
 
 # ── line 1: model · effort │ dir  branch
@@ -144,6 +145,11 @@ if [[ -n $dir ]]; then
 fi
 
 # ── line 2: ctx │ 5h │ 7d
+# used_percentage is measured against autoCompactWindow, not the model's full window,
+# so show that as the denominator (per-model setting, then global; capped at the real window).
+compact_win=$(jq -r --arg m "${model_id%%\[*}" \
+  '.modelSettings[$m].autoCompactWindow // .autoCompactWindow // empty' "$HOME/.claude/settings.json" 2>/dev/null)
+[[ $compact_win =~ ^[0-9]+$ ]] && ((compact_win < ctx_size)) && ctx_size=$compact_win
 ctx=$(meter ctx "$ctx_pct")
 [[ -n $ctx_used ]] && ctx+=" ${DIM}$(tok "$ctx_used")/$(tok "$ctx_size")${RST}"
 line2="${ctx}${SEP}$(meter 5h "$h5_pct" "$h5_reset" quota)${SEP}$(meter 7d "$d7_pct" "$d7_reset" quota)"
